@@ -62,7 +62,7 @@ class Entry(metaclass=_Delegate):
         wrapper = self.wrapper
         key = self.key
         try:
-            orig = _scope.search(wrapper, key, offset=1)
+            orig = _scope.search(wrapper, key)
             orig_value = orig._value
         except (AttributeError, KeyError):
             orig_value = None

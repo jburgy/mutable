@@ -123,3 +123,50 @@ class MutableTest(TestCase):
 
 if '__main__' == __name__:
     main()
+
+
+class ShadowingTest(TestCase):
+    def setUp(self):
+        @mutates
+        def a(n):
+            return n
+
+        @mutates
+        def b(n):
+            return a(n) + 1
+
+        self.a, self.b = a, b
+
+    def test_update_outside_scope_invalidates_callers(self):
+        self.assertEqual(self.b(1), 2)
+        self.a.ref(1).value = 10  # type: ignore[attr-defined]
+        self.assertEqual(self.b(1), 11)
+
+    def test_inplace_operator_outside_scope(self):
+        self.assertEqual(self.a(2), 2)
+        ref = self.a.ref(2)  # type: ignore[attr-defined]
+        ref += 1
+        self.assertEqual(self.a(2), 3)
+
+    def test_repeated_inplace_operators_accumulate_within_scope(self):
+        self.assertEqual(self.b(3), 4)
+        ref = self.a.ref(3)  # type: ignore[attr-defined]
+        with scope:
+            ref += 1
+            ref += 1
+            self.assertEqual(self.a(3), 5)
+            self.assertEqual(self.b(3), 6)
+        self.assertEqual(self.b(3), 4)
+
+    def test_exceptions_are_not_cached(self):
+        calls = []
+
+        @mutates
+        def bad(n):
+            calls.append(n)
+            raise ValueError(n)
+
+        for _ in range(2):
+            with self.assertRaises(ValueError):
+                bad(1)
+        self.assertEqual(calls, [1, 1])
