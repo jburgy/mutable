@@ -1,3 +1,4 @@
+from contextvars import ContextVar
 from functools import wraps
 
 
@@ -87,8 +88,9 @@ class Entry(metaclass=_Delegate):
         return f"{self.wrapper.__name__}{self.key}->{value}"
 
 
-# shared by every decorated function so that nested calls record caller edges
-_stack: list[Entry] = []
+# entry being evaluated, shared by every decorated function so nested calls record
+# caller edges, yet isolated per thread and per asyncio task
+_current: ContextVar[Entry | None] = ContextVar("mutable_current", default=None)
 
 
 def mutates(wrapped, _scope=scope):
@@ -114,24 +116,23 @@ def mutates(wrapped, _scope=scope):
     (13, 0)
     """
 
-    stack = _stack
-
     @wraps(wrapped)
     def wrapper(*args):
         try:
             entry = _scope.search(wrapper, args)
         except KeyError:
             entry = _scope.insert(wrapper, args)
-        entry.callers.update(stack[-1:])
+        if (caller := _current.get()) is not None:
+            entry.callers.add(caller)
         try:
             return entry._value
         except AttributeError:  # invalid Entry -> fallthru
             pass
-        stack.append(entry)
+        token = _current.set(entry)
         try:
             value = wrapped(*args)
         finally:
-            stack.pop()
+            _current.reset(token)
         entry._value = value
         return value
 

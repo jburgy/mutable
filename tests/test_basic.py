@@ -171,3 +171,29 @@ class ShadowingTest(TestCase):
             with self.assertRaises(ValueError):
                 bad(1)
         self.assertEqual(calls, [1, 1])
+
+
+class ContextTest(TestCase):
+    def test_call_graph_is_isolated_per_thread(self):
+        import threading
+
+        entered = threading.Event()
+        release = threading.Event()
+
+        @mutates
+        def leaf(n):
+            return n
+
+        @mutates
+        def slow(n):
+            entered.set()
+            release.wait(5)
+            return n
+
+        worker = threading.Thread(target=slow, args=(1,))
+        worker.start()
+        self.assertTrue(entered.wait(5))
+        leaf(1)  # called while another thread is inside slow()
+        release.set()
+        worker.join()
+        self.assertNotIn(slow.ref(1)(), leaf.ref(1)().callers)  # type: ignore[attr-defined]
