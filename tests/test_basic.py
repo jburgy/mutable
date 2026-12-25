@@ -1,7 +1,8 @@
-#-*-coding:utf8;-*-
+
+from unittest import TestCase, main
 
 from mutable import mutates, scope
-from unittest import TestCase, main
+
 
 class MutableTest(TestCase):
 
@@ -30,7 +31,7 @@ class MutableTest(TestCase):
             self.assertEqual(fib(7), 13)
             fib5.value = 3
             with self.assertRaises(AttributeError):
-                fib5.value
+                _ = fib5.value
             self.assertIsNotNone(fib5())
             self.assertIsNotNone(fib7())  # created by shadowing
             self.assertEqual(set(), fib5().callers)  # new entry never called
@@ -59,7 +60,7 @@ class MutableTest(TestCase):
         with scope:
             fib5.value = 3
             with self.assertRaises(AttributeError):
-                fib5.value
+                _ = fib5.value
             self.assertNotIn(g5(), f5().callers)
             self.assertNotIn(g5(), fib5().callers)
             self.assertEqual(fib(5), 3)
@@ -68,10 +69,10 @@ class MutableTest(TestCase):
             self.assertIn(g5(), fib5().callers)
         self.assertIsNone(f3())
         with self.assertRaises(AttributeError):
-            f3().callers
+            _ = f3().callers
     
     def test_garbage(self):
-        from gc import garbage, collect
+        from gc import collect, garbage
     
         @mutates
         def collatz(m, n):
@@ -95,7 +96,7 @@ class MutableTest(TestCase):
         with scope:
             g27.value = g27_value
             with self.assertRaises(AttributeError):
-                g27.value
+                _ = g27.value
             self.assertEqual(collatz(27), 13)
             self.assertIsNotNone(f27())  # still valid!
             self.assertIn(c27(), g27().callers)

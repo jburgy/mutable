@@ -1,4 +1,3 @@
-# -*-coding:utf8;-*-
 from functools import wraps
 
 
@@ -31,7 +30,7 @@ scope = _Scope()
 class _Delegate(type):
     def __init__(cls, name, bases, namespace):
         def delegate(opname):
-            attr = "__{}__".format(opname)
+            attr = f"__{opname}__"
 
             def delegated(self, other):
                 entry, orig_value = self._shadow()
@@ -40,12 +39,15 @@ class _Delegate(type):
 
             return delegated
 
-        for opname in "add and concat floordiv lshift mod mul or pow rshift sub truediv xor".split():
-            setattr(cls, "__i{}__".format(opname), delegate(opname))
+        for opname in [
+            "add", "and", "concat", "floordiv", "lshift", "mod",
+            "mul", "or", "pow", "rshift", "sub", "truediv", "xor",
+        ]:
+            setattr(cls, f"__i{opname}__", delegate(opname))
 
 
 class Entry(metaclass=_Delegate):
-    __slots__ = "wrapper", "key", "callers", "_value"
+    __slots__ = "_value", "callers", "key", "wrapper"
 
     def __init__(self, wrapper, key):
         self.wrapper = wrapper
@@ -82,10 +84,14 @@ class Entry(metaclass=_Delegate):
             value = self._value
         except AttributeError:
             value = None
-        return "{}{}->{}".format(self.wrapper.__name__, self.key, value)
+        return f"{self.wrapper.__name__}{self.key}->{value}"
 
 
-def mutates(wrapped, _scope=scope, stack=[]):
+# shared by every decorated function so that nested calls record caller edges
+_stack: list[Entry] = []
+
+
+def mutates(wrapped, _scope=scope):
     """Wrap callable in a consistent mutable cache
 
     >>> ncalls=0
@@ -107,6 +113,8 @@ def mutates(wrapped, _scope=scope, stack=[]):
     >>> ncalls=0; fib(7), ncalls
     (13, 0)
     """
+
+    stack = _stack
 
     @wraps(wrapped)
     def wrapper(*args):
