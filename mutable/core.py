@@ -136,7 +136,7 @@ def mutates(wrapped, _scope=scope):
         entry._value = value
         return value
 
-    wrapper.ref = lambda *args: Entry(wrapper, args)  # type: ignore[attr-access]
+    wrapper.ref = lambda *args: Entry(wrapper, args)  # type: ignore[attr-access]  # ty: ignore[missing-attribute]
     return wrapper
 
 
